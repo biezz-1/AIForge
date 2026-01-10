@@ -1,0 +1,124 @@
+from enum import Enum 
+from typing import Dict ,List ,Set ,Type ,Optional ,Callable ,Any 
+from weakref import WeakSet 
+
+from .base import UIComponent 
+
+
+class ComponentState (Enum ):
+    CREATED ="created"
+    MOUNTED ="mounted"
+    UPDATED ="updated"
+    UNMOUNTED ="unmounted"
+    DESTROYED ="destroyed"
+
+
+class ComponentRegistry :
+
+    def __init__ (self ):
+        self ._components :WeakSet [UIComponent ]=WeakSet ()
+        self ._components_by_type :Dict [Type ,List [UIComponent ]]={}
+        self ._components_by_id :Dict [str ,UIComponent ]={}
+        self ._component_states :Dict [UIComponent ,ComponentState ]={}
+        self ._update_queue :Set [UIComponent ]=set ()
+        self ._lifecycle_callbacks :Dict [ComponentState ,List [Callable ]]={
+        state :[]for state in ComponentState 
+        }
+
+    def register (self ,component :UIComponent ,component_id :Optional [str ]=None )->str :
+        self ._components .add (component )
+        comp_type =type (component )
+        if comp_type not in self ._components_by_type :
+            self ._components_by_type [comp_type ]=[]
+        self ._components_by_type [comp_type ].append (component )
+
+        if component_id :
+            self ._components_by_id [component_id ]=component 
+            final_id =component_id 
+        else :
+            final_id =f"{comp_type.__name__}_{id(component)}"
+            self ._components_by_id [final_id ]=component 
+
+        self ._component_states [component ]=ComponentState .CREATED 
+        self ._trigger_lifecycle_callbacks (ComponentState .CREATED ,component )
+        return final_id 
+
+    def unregister (self ,component :UIComponent ):
+        if component not in self ._components :
+            return 
+
+        self ._component_states [component ]=ComponentState .DESTROYED 
+        self ._trigger_lifecycle_callbacks (ComponentState .DESTROYED ,component )
+        self ._components .discard (component )
+
+        comp_type =type (component )
+        if comp_type in self ._components_by_type :
+            if component in self ._components_by_type [comp_type ]:
+                self ._components_by_type [comp_type ].remove (component )
+
+        for comp_id ,comp in list (self ._components_by_id .items ()):
+            if comp is component :
+                del self ._components_by_id [comp_id ]
+                break 
+
+        self ._component_states .pop (component ,None )
+        self ._update_queue .discard (component )
+
+    def get_by_id (self ,component_id :str )->Optional [UIComponent ]:
+        return self ._components_by_id .get (component_id )
+
+    def get_by_type (self ,component_type :Type [UIComponent ])->List [UIComponent ]:
+        return self ._components_by_type .get (component_type ,[]).copy ()
+
+    def get_all (self )->List [UIComponent ]:
+        return list (self ._components )
+
+    def mark_for_update (self ,component :UIComponent ):
+        if component in self ._components :
+            self ._update_queue .add (component )
+
+    def process_updates (self ):
+        if not self ._update_queue :
+            return 
+
+        for component in list (self ._update_queue ):
+            if component in self ._components :
+                self ._component_states [component ]=ComponentState .UPDATED 
+                self ._trigger_lifecycle_callbacks (ComponentState .UPDATED ,component )
+
+                if hasattr (component ,'update_layout'):
+                    component .update_layout ()
+
+        self ._update_queue .clear ()
+
+    def cleanup_all (self ):
+        for component in list (self ._components ):
+            self .unregister (component )
+
+    def add_lifecycle_callback (self ,state :ComponentState ,callback :Callable ):
+        self ._lifecycle_callbacks [state ].append (callback )
+
+    def remove_lifecycle_callback (self ,state :ComponentState ,callback :Callable ):
+        if callback in self ._lifecycle_callbacks [state ]:
+            self ._lifecycle_callbacks [state ].remove (callback )
+
+    def _trigger_lifecycle_callbacks (self ,state :ComponentState ,component :UIComponent ):
+        for callback in self ._lifecycle_callbacks [state ]:
+            callback (component ,state )
+
+    def get_stats (self )->Dict [str ,Any ]:
+        return {
+        'total_components':len (self ._components ),
+        'components_by_type':{
+        comp_type .__name__ :len (components )
+        for comp_type ,components in self ._components_by_type .items ()
+        },
+        'pending_updates':len (self ._update_queue ),
+        'component_states':{
+        state .value :sum (1 for s in self ._component_states .values ()if s ==state )
+        for state in ComponentState 
+        }
+        }
+
+
+component_registry =ComponentRegistry ()

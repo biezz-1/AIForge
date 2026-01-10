@@ -1,0 +1,10 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+You are making Blender (Blender 4.5, reference latest documentation when needed) AI addon.
+
+Code in Python (3.11).
+
+You MUST carefully follow newest API methods for Blender 4.5, never use deprecated packages or methods. If you unsure - use your web search tool. Always specify that Blender version is 4.5, don't take in account old API specifications.

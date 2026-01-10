@@ -1,0 +1,80 @@
+from typing import Optional ,Callable 
+
+from .button import Button 
+from .image import ImageComponent ,ImageFit ,ImagePosition 
+from ..component_theming import get_themed_component_style 
+from ..coordinates import CoordinateSystem 
+from ..types import UIEvent 
+from ..unified_styles import Styles 
+
+
+class BackButton (Button ):
+
+    def __init__ (self ,x :int =0 ,y :int =0 ,on_click :Optional [Callable ]=None ):
+        icon_size =Styles .get_go_back_button_icon_size ()
+        icon_gap =Styles .get_go_back_button_icon_gap ()
+        text_width =CoordinateSystem .scale_int (48 )
+        content_width =icon_size +icon_gap +text_width 
+        content_height =max (icon_size ,CoordinateSystem .scale_int (20 ))
+        super ().__init__ ("Back",x ,y ,content_width ,content_height ,corner_radius =0 ,on_click =on_click )
+        self .style =get_themed_component_style ("default")
+        self .style .background_color =Styles .Transparent 
+        self .style .border_color =Styles .Transparent 
+        self .style .border_width =0 
+        self .style .text_color =Styles .TextMuted 
+        self .style .focus_text_color =Styles .TextSelected 
+        self .set_text_align ("left")
+        self .icon_component =ImageComponent (
+        image_path ="arrow_backward.png",
+        x =x ,
+        y =y +(content_height -icon_size )//2 ,
+        width =icon_size ,
+        height =icon_size ,
+        fit =ImageFit .CONTAIN ,
+        position =ImagePosition .CENTER 
+        )
+        self .text_x =x +icon_size +icon_gap 
+        self .text_y =y +(content_height -self .style .font_size )//2 -CoordinateSystem .scale_int (18 )
+
+    def set_position (self ,x :int ,y :int ):
+        super ().set_position (x ,y )
+        icon_size =Styles .get_go_back_button_icon_size ()
+        content_height =self .bounds .height 
+        self .icon_component .set_position (x ,y +(content_height -icon_size )//2 )
+        icon_gap =Styles .get_go_back_button_icon_gap ()
+        self .text_x =x +icon_size +icon_gap 
+        self .text_y =y +(content_height -self .style .font_size )//2 
+
+    def set_size (self ,width :int ,height :int ):
+        super ().set_size (width ,height )
+        icon_size =Styles .get_go_back_button_icon_size ()
+        icon_gap =Styles .get_go_back_button_icon_gap ()
+        self .text_x =self .bounds .x +icon_size +icon_gap 
+        self .text_y =self .bounds .y +(height -self .style .font_size )//2 
+        self .icon_component .set_position (
+        self .bounds .x ,
+        self .bounds .y +(height -icon_size )//2 
+        )
+
+    def render (self ,renderer ):
+        if not self .visible :
+            return 
+
+        self ._update_pressed_state ()
+        text_color =self .style .focus_text_color if self .is_hovered else self .style .text_color 
+        original_text =self .text 
+        self .text =""
+        super ().render (renderer )
+        self .text =original_text 
+        self .icon_component .render (renderer )
+        renderer .draw_text (self .text ,self .text_x ,self .text_y ,self .style .font_size ,text_color )
+
+    def _get_current_colors (self ):
+        bg_color =Styles .Transparent 
+        border_color =Styles .Transparent 
+        text_color =self .style .focus_text_color if self .is_hovered else self .style .text_color 
+        return bg_color ,border_color ,text_color 
+
+    def cleanup (self ):
+        if self .icon_component :
+            self .icon_component .cleanup ()

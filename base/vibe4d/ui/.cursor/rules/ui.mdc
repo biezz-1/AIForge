@@ -1,0 +1,12 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+UI is fully custom. It is rendered from scratch using `gpu` module.
+
+UI is a full overlay of a dummy 3D viewport, covering it fully, creating a feel of actual custom Blender panel.
+
+There's special style system, that should sync everything with the Blender theme settings, UI scale and so on, to give the native Blender experience to the UI.
+
+It's using custom component system, special renderer, etc.
