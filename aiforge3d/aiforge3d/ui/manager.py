@@ -737,8 +737,21 @@ class UIManager :
     def _finalize_response_content (self ,response ):
         message_id =getattr (response ,'message_id',None )or f"msg_{int(time.time() * 1000)}"
 
-        if not (hasattr (response ,'output_content')and response .output_content ):
-            self ._track_assistant_message (message_id ,"")
+        if not (hasattr(response, 'output_content') and response.output_content):
+            # Check for error or empty success
+            error_msg = getattr(response, 'error', None)
+            fallback_text = f"Error: {error_msg}" if error_msg else "(No response content received from AI)"
+            
+            logger.warning(f"Finalizing with empty content. Fallback: '{fallback_text}'")
+            self._track_assistant_message(message_id, fallback_text)
+            
+            # Force update UI
+            if self._current_ai_component:
+                if hasattr(self._current_ai_component, 'set_markdown'):
+                    self._current_ai_component.set_markdown(fallback_text)
+                else:
+                    self._current_ai_component.set_message(fallback_text)
+                self._resize_current_component()
             return 
 
         final_content =response .output_content 

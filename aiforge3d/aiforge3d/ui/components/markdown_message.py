@@ -568,13 +568,26 @@ class ImprovedMarkdownRenderer :
         image_matches =list (self .patterns ['image'].finditer (text ))
         if image_matches :
             for match in image_matches :
-                alt_text =match .group (1 )if match .group (1 )else ''
-                url =match .group (2 )
-                element =MarkdownElement (url ,'image')
-                element .url =url 
-                element .alt_text =alt_text 
-                self .elements .append (element )
-                text =text .replace (match .group (0 ),'')
+                alt_text = match.group(1) if match.group(1) else ''
+                url = match.group(2)
+                
+                # Check for base64 data URI
+                if url.startswith('data:image'):
+                    # The AI sometimes echoes the base64 image data in the text.
+                    # Since we use a separate component for tool results, we should suppress this
+                    # to avoid huge blocks of text.
+                    # Create a placeholder or just skip it.
+                    element = MarkdownElement("[Image Displayed]", 'text')
+                    element.color = (0.5, 0.5, 0.5, 1.0)
+                    element.font_id = font_manager.get_font_id('italic')
+                    self.elements.append(element)
+                else:
+                    element = MarkdownElement(url, 'image')
+                    element.url = url
+                    element.alt_text = alt_text
+                    self.elements.append(element)
+                
+                text = text.replace(match.group(0), '')
 
         link_matches =list (self .patterns ['link'].finditer (text ))
         if link_matches :

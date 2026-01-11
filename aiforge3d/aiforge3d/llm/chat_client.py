@@ -228,12 +228,15 @@ class ChatClient:
                 # 1. Update content
                 chunk_content = chunk.get("content", "")
                 if chunk_content:
+                    logger.info(f"DEBUG: Chunk content received: '{chunk_content}'")
                     full_content += chunk_content
                     response_obj.output_content = full_content
                     
                     if callbacks and 'on_output_chunk' in callbacks:
                         # logger.info(f"ChatClient: Stream chunk received: {chunk_content[:20]}...")
                         callbacks['on_output_chunk']({"content": chunk_content}, response_obj)
+                else:
+                    logger.debug(f"DEBUG: Empty content in chunk: {chunk}")
                 
                 # 2. Accumulate tool calls
                 # Normalized tool_calls are usually list of dicts: [{"id":..., "function": {"name":..., "arguments":...}}]

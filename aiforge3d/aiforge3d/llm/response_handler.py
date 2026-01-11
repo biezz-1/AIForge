@@ -56,7 +56,18 @@ class ResponseHandler:
             self.response.message_id = response_data.get("message_id", "")
             self.response.success = response_data.get("success", False)
             self.response.usage_info = response_data.get("usage_info", {})
-            self.response.output_content = response_data.get("content", "")
+            
+            # Robust fallback: If streaming didn't enable output_content, take it from final packet
+            final_content = response_data.get("content", "")
+            if final_content and not self.response.output_content:
+                logger.info("ResponseHandler: Streaming didn't capture content, using final content.")
+                self.response.output_content = final_content
+            # Optionally append if it was partial? No, usually final packet has full or delta.
+            # Assuming chat_client returns 'full_content' in 'content' field for success return.
+            if len(final_content) > len(self.response.output_content):
+                 self.response.output_content = final_content
+            
+            # self.response.output_content = response_data.get("content", "") # OLD LINE
             
             # Check for errors
             if response_data.get("error"):

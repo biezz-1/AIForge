@@ -61,6 +61,20 @@ class ImageMessageComponent(UIComponent):
         # Caption text properties
         self.caption_padding = CoordinateSystem.scale_int(8)
         self.caption_font_size = Styles.get_body_font_size()
+
+        if self.caption:
+            # Use MarkdownMessageComponent for caption to handle wrapping and formatting
+            from .markdown_message import MarkdownMessageComponent
+
+            
+            self.caption_component = MarkdownMessageComponent(markdown_text=self.caption)
+            # Remove default styling of the inner component so it blends in
+            self.caption_component.style.background_color = (0, 0, 0, 0)
+            self.caption_component.style.border_width = 0
+            self.caption_component.padding = 0
+            self.caption_component.padding_vertical = 0
+        else:
+            self.caption_component = None
     
     def set_image(self, image_path: str):
         """Set the image path."""
@@ -71,45 +85,111 @@ class ImageMessageComponent(UIComponent):
     def set_caption(self, caption: str):
         """Set the caption text."""
         self.caption = caption
+        
+        if self.caption:
+            if not self.caption_component:
+                from .markdown_message import MarkdownMessageComponent
+                self.caption_component = MarkdownMessageComponent(markdown_text=caption)
+                self.caption_component.style.background_color = (0, 0, 0, 0)
+                self.caption_component.style.border_width = 0
+                self.caption_component.padding = 0
+                self.caption_component.padding_vertical = 0
+            else:
+                self.caption_component.set_markdown(caption)
     
     def auto_resize_to_content(self, max_width: int):
         """Resize component to fit content."""
         padding = CoordinateSystem.scale_int(self.style.padding)
+        inner_width = max(1, max_width - padding * 2)
         
-        # Calculate image size
-        img_width = min(self.image_max_width, max_width - padding * 2)
+        # 1. Image Dimensions
+        # Allow default image height (scaled)
+        img_width = min(self.image_max_width, inner_width)
+        
+        # Default height
         img_height = self.image_max_height
         
-        # Update image component size
+        # Try to get actual aspect ratio from component if loaded
+        if self.image_component.image_loaded and self.image_component.image_width > 0 and self.image_component.image_height > 0:
+            aspect = self.image_component.image_height / self.image_component.image_width
+            calculated_height = int(img_width * aspect)
+            # Clamp height to max
+            img_height = min(calculated_height, self.image_max_height)
+            
         self.image_component.set_size(img_width, img_height)
         
-        # Calculate total height
+        # 2. Caption Dimensions
+        caption_height = 0
+        if self.caption and self.caption_component:
+            # Calculate required size for caption
+            req_w, req_h = self.caption_component.calculate_required_size(inner_width)
+            # Markdown component needs explicit size setting
+            self.caption_component.set_size(inner_width, max(req_h, 20)) # Min height safety
+            caption_height = self.caption_component.bounds.height
+            
+            # Ensure styling is transparent
+            self.caption_component.style.background_color = (0, 0, 0, 0)
+            self.caption_component.style.border_width = 0
+            self.caption_component.padding = 0
+            self.caption_component.padding_vertical = 0
+
+        # 3. Total Height Calculation (Stack Up)
+        # [Padding]
+        # [Image]      <- Padding
+        # [Caption]    <- Padding
+        # [Padding]    <- Bottom
+        
         total_height = padding + img_height + padding
-        
-        # Add caption height if present
-        if self.caption:
-            import blf
-            blf.size(0, self.caption_font_size)
-            caption_width, caption_height = blf.dimensions(0, self.caption)
+        if caption_height > 0:
             total_height += caption_height + self.caption_padding
-        
-        # Set component size
-        self.set_size(img_width + padding * 2, int(total_height))
-    
+            
+        final_width = max(img_width + padding * 2, inner_width + padding * 2)
+        self.set_size(final_width, int(total_height))
+
     def set_position(self, x: int, y: int):
         """Set position and update child components."""
         super().set_position(x, y)
         
         padding = CoordinateSystem.scale_int(self.style.padding)
         
-        # Position image at top of message
-        img_y = y + self.bounds.height - padding - self.image_component.bounds.height
-        self.image_component.set_position(x + padding, img_y)
+        # --- Layout Calculation (Stack Up) ---
+        # Y=0 is Bottom. We stack upwards.
+        
+        current_y = y + padding
+        
+        # 1. Caption (Bottom)
+        if self.caption and self.caption_component:
+            self.caption_component.set_position(x + padding, current_y)
+            current_y += self.caption_component.bounds.height + self.caption_padding
+            
+        # 2. Image (Above Caption)
+        self.image_component.set_position(x + padding, current_y)
     
     def render(self, renderer):
         """Render the image message."""
         if not self.visible:
             return
+            
+        # --- CRITICAL FIX: RECALCULATE POSITIONS ---
+        # ui_factory modifies self.bounds.y directly without calling set_position().
+        # We must align children to the CURRENT self.bounds before rendering.
+        
+        padding = CoordinateSystem.scale_int(self.style.padding)
+        current_y = self.bounds.y + padding
+        current_x = self.bounds.x + padding
+        
+        # 1. Update Caption Position
+        if self.caption and self.caption_component:
+            # Caption is at bottom
+            self.caption_component.set_position(current_x, current_y)
+            current_y += self.caption_component.bounds.height + self.caption_padding
+            
+        # 2. Update Image Position
+        # Image is stacked above caption
+        self.image_component.set_position(current_x, current_y)
+        
+        
+        # --- RENDER PASS ---
         
         # Draw background
         bg_color = self.style.background_color
@@ -118,7 +198,7 @@ class ImageMessageComponent(UIComponent):
         else:
             renderer.draw_rect(self.bounds, bg_color)
         
-        # Draw border if present
+        # Draw border
         if self.style.border_width > 0:
             if self.corner_radius > 0:
                 renderer.draw_rounded_rect_outline(
@@ -130,22 +210,14 @@ class ImageMessageComponent(UIComponent):
             else:
                 renderer.draw_rect_outline(self.bounds, self.style.border_color, self.style.border_width)
         
-        # Render image
+        # Render Children
+        # Now that they are aligned, we can just call render()
+        # We remove the Direct Render hack because set_position() is now being called correctly
+        # relative to the dynamic parent bounds.
         self.image_component.render(renderer)
-        
-        # Render caption if present
-        if self.caption:
-            padding = CoordinateSystem.scale_int(self.style.padding)
-            text_x = self.bounds.x + padding
-            text_y = self.bounds.y + padding
-            renderer.draw_text(
-                self.caption,
-                text_x,
-                text_y,
-                self.caption_font_size,
-                self.style.text_color
-            )
-    
+        if self.caption and self.caption_component:
+            self.caption_component.render(renderer)
+
     def cleanup(self):
         """Clean up resources."""
         if self.image_component:

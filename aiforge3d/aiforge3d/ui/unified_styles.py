@@ -84,8 +84,10 @@ class UnifiedStyles (metaclass =UnifiedStylesMeta ):
         else :
             return base_size 
 
-
-
+    @classmethod 
+    def get_body_font_size(cls) -> int:
+        """Get standard body text font size."""
+        return cls.get_font_size()
 
 
     @classmethod 
