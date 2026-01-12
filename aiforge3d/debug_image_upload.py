@@ -20,10 +20,10 @@ else:
 if hasattr(bpy.context.scene, 'vibe4d_model'):
     current_model = bpy.context.scene.vibe4d_model
     print(f"[OK] Model property exists. Current value: '{current_model}'")
-    if current_model == "MiniMax-VL-01":
+    if current_model == "MiniMax-Text-01":
         print("     [GOOD] Using vision model!")
     else:
-        print(f"     [WARNING] Not using vision model. Change to 'MiniMax-VL-01' for image support!")
+        print(f"     [WARNING] Not using vision model. Change to 'MiniMax-Text-01' for image support!")
 else:
     print("[ERROR] Property 'vibe4d_model' does NOT exist!")
 

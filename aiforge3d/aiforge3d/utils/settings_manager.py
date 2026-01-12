@@ -28,7 +28,7 @@ class SettingsManager :
         return True 
 
     def save_settings (self ,context )->bool :
-        current_model =getattr (context .scene ,'vibe4d_model','MiniMax-VL-01')
+        current_model =getattr (context .scene ,'vibe4d_model','MiniMax-Text-01')
         settings_data ={
         "model":current_model ,
         "mode":"agent"
